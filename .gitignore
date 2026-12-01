@@ -1,0 +1,3 @@
+output/*/stems/
+__pycache__/
+*.pyc
