@@ -5,6 +5,7 @@ Original trap instrumentals generated with code (Python synthesis + FluidSynth +
 | Beat | Style | BPM | Key | Status |
 |---|---|---|---|---|
 | [MIDNIGHT](output/midnight/README.md) | Dark, luxurious, hypnotic trap | 140 | F minor | v1 ready for review |
+| [SAHRANE](output/sahrane/README.md) | Moroccan melodic trap (oud, ney, darbuka) + full lyrics | 125 | C minor | v1 ready for review |
 | MAZAL | Moroccan-influenced melodic trap | – | – | next |
 | NO CEILING | Ambitious, energetic trap | – | – | planned |
 

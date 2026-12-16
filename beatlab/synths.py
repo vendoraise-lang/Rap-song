@@ -248,3 +248,61 @@ def atmos_noise(song, seed=10):
             lfo = 0.55 + 0.45 * np.sin(2 * np.pi * rate * t + rng.uniform(0, 6.28) + c)
             out[c] += g * x * lfo
     return out / np.max(np.abs(out))
+
+
+# ------------------------------------------------------- Moroccan instruments
+def ks_pluck(pitch, dur_sec, vel=0.8, sr=SR, os=4, t60=1.6, bright=0.55, seed=0, body=True):
+    """Karplus-Strong plucked string (oud/guitar), vectorised per period, 4x oversampled."""
+    rng = np.random.default_rng(seed)
+    f = float(mtof(pitch))
+    fs = sr * os
+    P = fs / f
+    N = int(np.floor(P - 0.5))
+    a = (P - 0.5) - N
+    L = int((dur_sec + 0.6) * fs)
+    g = 0.001 ** (1.0 / (f * t60))
+    exc = rng.uniform(-1, 1, N)
+    exc = signal.lfilter([1 - bright], [1, -bright], exc)          # softer pick = darker
+    pick = int(N * 0.13)
+    exc = exc - np.concatenate([np.zeros(pick), exc[:-pick]]) * 0.9  # pluck position comb
+    pad = N + 2
+    y = np.zeros(L + pad)
+    y[pad:pad + N] = exc
+    c0, c1, c2 = 0.5 * (1 - a), 0.5, 0.5 * a
+    s = pad
+    while s < L + pad:
+        e = min(s + N, L + pad)
+        n = e - s
+        fb = g * (c0 * y[s - N:s - N + n] + c1 * y[s - N - 1:s - N - 1 + n] + c2 * y[s - N - 2:s - N - 2 + n])
+        if s == pad:
+            y[s:e] = exc[:n] + fb
+        else:
+            y[s:e] += fb
+        s = e
+    y = signal.resample_poly(y[pad:], 1, os)
+    t = np.arange(len(y)) / sr
+    rel = np.where(t > dur_sec, np.exp(-(t - dur_sec) / 0.08), 1.0)
+    y = y * rel
+    if body:
+        y = y + 0.6 * filt(y, "bandpass", [180, 320]) + 0.35 * filt(y, "bandpass", [900, 1500])
+    y = filt(y, "highpass", 70)
+    return fade(y / (np.max(np.abs(y)) + 1e-9) * vel, 0.0005, 0.03, sr)
+
+
+def darbuka(kind="tak", vel=1.0, sr=SR, seed=20):
+    rng = np.random.default_rng(seed)
+    if kind == "doum":
+        t = tvec(0.45, sr)
+        f = 82 + 45 * np.exp(-t / 0.02)
+        x = np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-t / 0.16)
+        x += 0.35 * np.sin(2 * np.pi * 2.3 * np.cumsum(f) / sr) * np.exp(-t / 0.07)
+        x += 0.25 * filt(rng.standard_normal(len(t)), "bandpass", [200, 1500]) * np.exp(-t / 0.012)
+        x = np.tanh(1.4 * x)
+    else:
+        t = tvec(0.25, sr)
+        bright = 1.0 if kind == "tak" else 0.6
+        x = filt(rng.standard_normal(len(t)), "bandpass", [1800, 7000]) * np.exp(-t / (0.018 * bright + 0.008))
+        x += 0.8 * np.sin(2 * np.pi * 690 * t) * np.exp(-t / 0.035)
+        x += 0.5 * np.sin(2 * np.pi * 1130 * t) * np.exp(-t / 0.05) * bright
+        x = np.tanh(1.8 * x) * (1.0 if kind == "tak" else 0.55)
+    return fade(x, 0.0002, 0.02, sr) * vel
